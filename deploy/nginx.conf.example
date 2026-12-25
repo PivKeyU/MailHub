@@ -1,0 +1,51 @@
+# mailhub behind nginx with HTTPS. Replace mail.example.com, then get a certificate first:
+#   certbot certonly --webroot -w /var/www/html -d mail.example.com --deploy-hook "systemctl reload nginx"
+
+limit_req_zone $binary_remote_addr zone=mailhub_login:1m rate=10r/m;
+# $uri instead of $request: search words are in the query string and do not belong in a log.
+log_format mailhub '$remote_addr [$time_local] $request_method $uri $status $body_bytes_sent';
+
+server {
+    listen 80;
+    listen [::]:80;
+    server_name mail.example.com;
+    access_log /var/log/nginx/mailhub.log mailhub;
+
+    location ^~ /.well-known/acme-challenge/ {
+        root /var/www/html;
+    }
+    location / {
+        return 301 https://$host$request_uri;
+    }
+}
+
+server {
+    listen 443 ssl;
+    listen [::]:443 ssl;
+    server_name mail.example.com;
+    access_log /var/log/nginx/mailhub.log mailhub;
+
+    ssl_certificate /etc/letsencrypt/live/mail.example.com/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/mail.example.com/privkey.pem;
+    include /etc/letsencrypt/options-ssl-nginx.conf;
+    ssl_dhparam /etc/letsencrypt/ssl-dhparams.pem;
+
+    add_header Strict-Transport-Security "max-age=15552000" always;
+    add_header X-Robots-Tag "noindex, nofollow" always;
+
+    proxy_http_version 1.1;
+    proxy_set_header Host $host;
+    proxy_set_header X-Forwarded-Proto $scheme;
+    # get_new_messages may hold a request for up to 300 seconds.
+    proxy_read_timeout 330s;
+    proxy_buffering off;
+
+    location = /api/login {
+        limit_req zone=mailhub_login burst=5 nodelay;
+        limit_req_status 429;
+        proxy_pass http://127.0.0.1:8765;
+    }
+    location / {
+        proxy_pass http://127.0.0.1:8765;
+    }
+}

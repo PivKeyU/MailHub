@@ -1,0 +1,9 @@
+data/
+__pycache__/
+*.egg-info/
+build/
+.venv/
+.pytest_cache/
+.claude/
+.DS_Store
+.env

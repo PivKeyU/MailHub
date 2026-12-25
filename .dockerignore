@@ -1,0 +1,4 @@
+*
+!pyproject.toml
+!mailhub
+**/__pycache__

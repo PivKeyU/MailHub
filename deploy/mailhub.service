@@ -1,0 +1,26 @@
+[Unit]
+Description=mailhub: mail to Telegram, web and MCP
+Wants=network-online.target
+After=network-online.target
+StartLimitIntervalSec=300
+StartLimitBurst=5
+
+[Service]
+User=mailhub
+Group=mailhub
+Environment=MAILHUB_DATA=/var/lib/mailhub PYTHONUNBUFFERED=1
+ExecStart=/opt/mailhub/bin/mailhub serve
+Restart=on-failure
+RestartSec=10
+TimeoutStopSec=15
+StateDirectory=mailhub
+StateDirectoryMode=0700
+UMask=0077
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+PrivateDevices=true
+
+[Install]
+WantedBy=multi-user.target
